@@ -597,6 +597,7 @@
         <button id="btnAnnotator" class="secondary" title="点击修改标注人">标注人：未设置</button>
         <button id="btnOpen">打开数据文件</button>
         <button id="btnExportZip" disabled>一键交卷</button>
+        <button id="btnReset" class="secondary" title="手动清空当前所有修改痕迹与本地暂存（请先确认交卷文件已保存）">重置</button>
         <button id="btnMergeTool" class="secondary">合并补丁</button>
     </header>
 
@@ -1575,8 +1576,9 @@
             try {
                 const blob = await zip.generateAsync({ type: "blob" });
                 triggerDownload(blob, zipName);
-                resetAfterExport();
-                alert(`✅ 成功交卷！\n\n系统已为您打包下载压缩包：\n${zipName}\n\n请将这个压缩包发给组长（或放入共享文件夹）。\n\n[提示] 交卷后，当前的修改痕迹已清空。`);
+                // 不再自动清空，也不再弹窗询问：由标注人确认文件已保存后，
+                // 手动点击顶部「重置」按钮清空修改痕迹。若下载被拦截，直接重新「一键交卷」即可。
+                alert(`✅ 已生成交卷文件：\n${zipName}\n\n请确认压缩包已成功保存到磁盘，再手动点击顶部「重置」按钮清空修改痕迹。`);
             } catch (err) {
                 alert('打包失败：' + err.message);
             }
@@ -1708,6 +1710,18 @@
         $('btnAnnotator').addEventListener('click', () => openAnnotatorModal(null));
         updateAnnotatorUI();
         $('filter').addEventListener('change', renderSidebar);
+
+        // 顶部「重置」按钮：手动清空当前所有修改痕迹（恢复到刚打开原始数据的状态）
+        $('btnReset').addEventListener('click', () => {
+            if (!state.data) { alert('尚未加载任何数据，无需重置。'); return; }
+            const hasChanges = state.working.size > 0;
+            const msg = hasChanges
+                ? '将清空当前所有修改痕迹（含撤销/重做栈），并清除本地暂存。\n\n请先确认交卷压缩包已成功保存到磁盘，再继续。\n\n确定要重置吗？'
+                : '当前没有任何修改，重置只会清掉本地暂存。\n\n确定要重置吗？';
+            if (!confirm(msg)) return;
+            resetAfterExport();
+            alert('已重置：修改痕迹与本地暂存均已清空。');
+        });
 
         if (!JSZIP_OK) {
             $('btnMergeTool').disabled = true;
